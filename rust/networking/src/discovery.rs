@@ -29,8 +29,8 @@ mod managed {
     use std::io;
     use std::time::Duration;
 
-    const MDNS_RECORD_TTL: Duration = Duration::from_secs(2_500);
-    const MDNS_QUERY_INTERVAL: Duration = Duration::from_secs(1_500);
+    const MDNS_RECORD_TTL: Duration = Duration::from_secs(300);
+    const MDNS_QUERY_INTERVAL: Duration = Duration::from_secs(5);
     const PING_TIMEOUT: Duration = Duration::from_millis(2_500);
     const PING_INTERVAL: Duration = Duration::from_millis(2_500);
 
@@ -52,6 +52,10 @@ mod managed {
     fn mdns_behaviour(keypair: &identity::Keypair) -> io::Result<mdns::tokio::Behaviour> {
         use mdns::{Config, tokio};
 
+        let peer_id = keypair.public().to_peer_id();
+        eprintln!("[MDNS-DEBUG] Creating mDNS behaviour for peer: {peer_id}");
+        eprintln!("[MDNS-DEBUG] TTL={MDNS_RECORD_TTL:?}, QueryInterval={MDNS_QUERY_INTERVAL:?}");
+
         // mDNS config => enable IPv6
         let mdns_config = Config {
             ttl: MDNS_RECORD_TTL,
@@ -61,7 +65,11 @@ mod managed {
             ..Default::default()
         };
 
-        let mdns_behaviour = tokio::Behaviour::new(mdns_config, keypair.public().to_peer_id());
+        let mdns_behaviour = tokio::Behaviour::new(mdns_config, peer_id);
+        match &mdns_behaviour {
+            Ok(_) => eprintln!("[MDNS-DEBUG] mDNS behaviour created successfully"),
+            Err(e) => eprintln!("[MDNS-DEBUG] mDNS behaviour creation FAILED: {e}"),
+        }
         Ok(mdns_behaviour?)
     }
 
@@ -330,16 +338,19 @@ impl NetworkBehaviour for Behaviour {
                     // handle discovered and expired events from mDNS
                     managed::BehaviourEvent::Mdns(e) => match e.clone() {
                         mdns::Event::Discovered(peers) => {
+                            eprintln!("[MDNS-DEBUG] DISCOVERED {} peers: {:?}", peers.len(), peers.iter().map(|(p, ma)| format!("{p} @ {ma}")).collect::<Vec<_>>());
                             self.handle_mdns_discovered(peers);
                         }
                         mdns::Event::Expired(peers) => {
+                            eprintln!("[MDNS-DEBUG] EXPIRED {} peers: {:?}", peers.len(), peers.iter().map(|(p, ma)| format!("{p} @ {ma}")).collect::<Vec<_>>());
                             self.handle_mdns_expired(peers);
                         }
                     },
 
                     // handle ping events => if error then disconnect
                     managed::BehaviourEvent::Ping(e) => {
-                        if let Err(_) = e.result {
+                        if let Err(ref err) = e.result {
+                            eprintln!("[MDNS-DEBUG] Ping FAILED for peer {}: {err}", e.peer);
                             self.close_connection(e.peer, e.connection.clone())
                         }
                     }
@@ -363,6 +374,9 @@ impl NetworkBehaviour for Behaviour {
 
         // retry connecting to all mDNS peers periodically (fails safely if already connected)
         if self.retry_delay.poll(cx).is_ready() {
+            if !self.mdns_discovered.is_empty() {
+                eprintln!("[MDNS-DEBUG] Retry: dialing {} discovered peers", self.mdns_discovered.len());
+            }
             for (p, mas) in self.mdns_discovered.clone() {
                 for ma in mas {
                     self.dial(p, ma)

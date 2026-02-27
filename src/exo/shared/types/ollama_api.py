@@ -39,6 +39,7 @@ class OllamaOptions(BaseModel, frozen=True):
     num_predict: int | None = None
     temperature: float | None = None
     top_p: float | None = None
+    min_p: float | None = None
     top_k: int | None = None
     stop: str | list[str] | None = None
     seed: int | None = None

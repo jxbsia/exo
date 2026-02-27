@@ -1,4 +1,5 @@
 import math
+import random
 import time
 from copy import deepcopy
 from typing import Callable, Generator, cast, get_args
@@ -278,8 +279,17 @@ def mlx_generate(
 ) -> Generator[GenerationResponse]:
     # Ensure that generation stats only contains peak memory for this generation
     mx.reset_peak_memory()
-    # TODO: Randomise task seed and set in taskparams, instead of hard coding as 42.
-    seed = task.seed or 42
+    if task.seed is not None:
+        seed = task.seed
+    else:
+        seed = random.randint(0, 2**32 - 1)
+        # In tensor parallel, each rank runs in a separate process with independent
+        # random state. Broadcast rank 0's seed so all ranks sample identically.
+        if group is not None:
+            seed_arr = mx.array([seed], dtype=mx.uint32)
+            seed_arr = mx.distributed.all_gather(seed_arr, group=group)[0:1]
+            mx.eval(seed_arr)
+            seed = int(seed_arr.item())
     mx.random.seed(seed)
 
     # Encode prompt once at the top and fix unmatched think tags
@@ -316,6 +326,7 @@ def mlx_generate(
     sampler = make_sampler(
         temp=task.temperature if task.temperature is not None else 0.7,
         top_p=task.top_p if task.top_p is not None else 1.0,
+        min_p=task.min_p if task.min_p is not None else 0.0,
         top_k=task.top_k if task.top_k is not None else 0,
     )
 

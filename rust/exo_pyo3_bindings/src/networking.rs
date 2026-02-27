@@ -188,7 +188,7 @@ async fn networking_task(
     use ToTask::*;
     use networking::swarm::BehaviourEvent::*;
 
-    log::info!("RUST: networking task started");
+    eprintln!("[RUST-DEBUG] networking task started");
 
     loop {
         tokio::select! {
@@ -314,7 +314,7 @@ async fn networking_task(
                         }
                     },
                     e => {
-                        log::info!("RUST: other event {e:?}");
+                        eprintln!("[RUST-DEBUG] swarm event: {e:?}");
                     }
                 }
             }

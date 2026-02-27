@@ -33,6 +33,7 @@ class TextGenerationTaskParams(BaseModel, frozen=True):
     max_output_tokens: int | None = None
     temperature: float | None = None
     top_p: float | None = None
+    min_p: float | None = None
     stream: bool = False
     tools: list[dict[str, Any]] | None = None
     bench: bool = False

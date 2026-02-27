@@ -196,6 +196,7 @@ class ChatCompletionRequest(BaseModel):
     stream_options: StreamOptions | None = None
     temperature: float | None = None
     top_p: float | None = None
+    min_p: float | None = None
     top_k: int | None = None
     tools: list[dict[str, Any]] | None = None
     enable_thinking: bool | None = None

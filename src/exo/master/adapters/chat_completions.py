@@ -84,6 +84,7 @@ def chat_request_to_text_generation(
         max_output_tokens=request.max_tokens,
         temperature=request.temperature,
         top_p=request.top_p,
+        min_p=request.min_p,
         top_k=request.top_k,
         stop=request.stop,
         seed=request.seed,
